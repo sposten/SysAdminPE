@@ -948,8 +948,8 @@ getenforce                        # Enforcing, Permissive or Disabled
 ls -Z /var/www/html               # File labels (httpd_sys_content_t for web content)
 ps -eZ | grep nginx               # Process labels
 sudo ausearch -m AVC -ts recent   # Recent SELinux denials
-sudo restorecon -Rv /srv/web      # Reset files to their correct default labels
 sudo semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"   # Teach SELinux a new web root
+sudo restorecon -Rv /srv/web      # Apply the new (or default) labels to files on disk
 sudo setsebool -P httpd_can_network_connect on   # Let web servers make outbound connections (reverse proxy)
 ```
 Ninety percent of SELinux problems are files with the wrong label (often because they were `mv`-ed from a home directory instead of copied) or a non-default port or path. `restorecon`, `semanage` and booleans fix them.
