@@ -731,7 +731,7 @@ groups:
         labels: { severity: page }
         annotations: { summary: "{{ $labels.instance }} has been unreachable for 5 minutes" }
       - alert: DiskFillingUp
-        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes) < 0.10
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes) < 0.10 and node_filesystem_readonly == 0
         for: 15m
         labels: { severity: ticket }
         annotations: { summary: "{{ $labels.instance }} {{ $labels.mountpoint }} is over 90% full" }
@@ -1422,7 +1422,7 @@ Capacity planning is the art of buying (or resizing) things *before* you run out
 Prometheus can do the projection for you. This alert fires when a filesystem is predicted to be full within four days, based on the last six hours of growth:
 ```yaml
       - alert: DiskWillFillIn4Days
-        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 4 * 86400) < 0
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[6h], 4 * 86400) < 0 and node_filesystem_readonly == 0
         for: 1h
         labels: { severity: ticket }
 ```
