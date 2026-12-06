@@ -1512,10 +1512,13 @@ sudo:x:27:pat,intern2023,alex
 **Step 3: Act, in the right order.** Ask your manager which people and contractors are still active. Then:
 ```bash
 sudo usermod -L -e 1 pat && sudo usermod -L -e 1 intern2023 && sudo usermod -L -e 1 contractor-jo
+sudo pkill -KILL -u pat; sudo pkill -KILL -u intern2023; sudo pkill -KILL -u contractor-jo
 sudo gpasswd -d intern2023 sudo
-sudo cp /root/.ssh/authorized_keys /root/authorized_keys.removed.$(date +%F)
-sudo truncate -s 0 /root/.ssh/authorized_keys       # Nobody should log in as root directly
 sudo sed -i '/pat@macbook/d' /home/deploy/.ssh/authorized_keys
+# Check whether the unknown root key is still in use before removing it (see the caution below):
+sudo grep -r "Accepted publickey for root" /var/log/auth.log* 2>/dev/null | tail -5
+# Once Section 31 replaces the old backup job, back up and clear /root/.ssh/authorized_keys:
+# sudo cp /root/.ssh/authorized_keys /root/authorized_keys.removed.$(date +%F) && sudo truncate -s 0 /root/.ssh/authorized_keys
 ```
 
 **Step 4: Close the front door.** Deploy the SSH hardening drop-in from Section 17 on each server (keep a second session open), turn on a default-deny firewall that allows only SSH and HTTPS on `web1` and only SSH plus the specific internal ports on the others, then change the password from the drawer and store it in the company password manager. Shred the sticky note.
