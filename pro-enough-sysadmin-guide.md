@@ -1703,6 +1703,12 @@ The heart of `roles/common/tasks/main.yml`, combining what you did in Weeks 1–
     name: "{{ 'prometheus-node-exporter' if ansible_os_family == 'Debian' else 'node_exporter' }}"
     state: present
 
+- name: Ensure journald drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
+
 - name: Persistent, capped journal
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/50-local.conf
