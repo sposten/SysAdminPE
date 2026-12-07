@@ -641,8 +641,9 @@ A **snapshot** (LVM, Btrfs, ZFS, or a cloud disk snapshot) is a frozen view of a
 #### What to Back Up
 Not the whole operating system. A server you can rebuild with Ansible (Part 3) needs only its **data** and the few things automation doesn't recreate: application data, database **dumps**, uploaded files, `/etc` (handy as a reference), and secrets stored safely elsewhere. Don't copy a running database's raw files; dump it first:
 ```bash
-sudo -u postgres pg_dump -Fc shop | sudo tee /var/backups/shop-$(date +%F).dump > /dev/null   # PostgreSQL
-sudo mysqldump --single-transaction --all-databases | sudo tee /var/backups/mysql.sql > /dev/null  # MySQL/MariaDB
+sudo install -d -m 700 -o postgres -g postgres /var/backups/postgres
+sudo -u postgres sh -c 'umask 077 && pg_dump -Fc -f "/var/backups/postgres/shop-$(date +%F).dump" shop'   # PostgreSQL
+sudo sh -c 'umask 077 && mysqldump --single-transaction --all-databases > /var/backups/mysql.sql'          # MySQL/MariaDB
 ```
 
 #### restic: The Friendly Modern Backup Tool
@@ -1043,22 +1044,26 @@ Cron is one line; a timer is two small files (Section 9) but gives you journal l
 #!/usr/bin/env bash
 # /usr/local/sbin/db-dump.sh: nightly PostgreSQL dump, keep 7 days
 set -euo pipefail
+umask 077
 
 DEST=/var/backups/postgres
-mkdir -p "$DEST"
+install -d -m 700 -o postgres -g postgres "$DEST"
 exec 9>/run/db-dump.lock
 flock -n 9 || { echo "Another dump is running, exiting"; exit 1; }
 
 STAMP=$(date +%F)
-sudo -u postgres pg_dump -Fc shop > "$DEST/shop-$STAMP.dump.tmp"
-mv "$DEST/shop-$STAMP.dump.tmp" "$DEST/shop-$STAMP.dump"   # Only a complete dump gets the real name
+TMP="$DEST/shop-$STAMP.dump.tmp"
+trap 'rm -f "$TMP"' EXIT
+sudo -u postgres pg_dump -Fc -f "$TMP" shop
+mv "$TMP" "$DEST/shop-$STAMP.dump"   # Only a complete dump gets the real name
 find "$DEST" -name 'shop-*.dump' -mtime +7 -delete
 echo "Dump OK: $DEST/shop-$STAMP.dump ($(du -h "$DEST/shop-$STAMP.dump" | cut -f1))"
 ```
 The habits in there:
 - **`set -euo pipefail`** stops at the first error instead of plowing on.
+- **`umask 077` and `install -d -m 700`** keep database dumps private instead of world-readable under `/var/backups`.
 - **A lock** (`flock`) prevents two copies running at once.
-- **Write to a temp name, then rename**, so a half-written file is never mistaken for a good one.
+- **Write to a temp name, clean up on exit (`trap`), then rename**, so a half-written file is never mistaken for a good one or left behind to fill the disk.
 - **Idempotent:** running it twice in a day just overwrites today's dump. Nothing breaks, nothing doubles.
 - **Prints what it did**, which lands in the journal when run from a timer.
 
