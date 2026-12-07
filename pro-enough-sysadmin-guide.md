@@ -1037,7 +1037,7 @@ Rule 1 says automate the second time. This section is about writing small automa
 #### cron or systemd Timers?
 The Linux guide (Section 23) covers `cron` syntax. As the admin, choose deliberately:
 
-Cron is one line; a timer is two small files (Section 9) but gives you journal logging, catch-up of missed runs, no overlapping runs and one place to see every schedule. Use timers for anything important; cron is fine for quick personal jobs. Wherever cron jobs exist, find them all during an audit: `ls /etc/cron.*/ /var/spool/cron/crontabs/ 2>/dev/null` (`/var/spool/cron/` on Red Hat).
+Cron is one line; a timer is two small files (Section 9) but gives you journal logging, catch-up of missed runs, no overlapping runs and one place to see every schedule. Use timers for anything important; cron is fine for quick personal jobs. Wherever cron jobs exist, find them all during an audit (use `sudo`, since user crontab spool directories aren't readable by normal users): `sudo ls /etc/crontab /etc/cron.*/ /var/spool/cron/crontabs/ 2>/dev/null` (`/var/spool/cron/` on Red Hat).
 
 #### The Shape of a Good Admin Script
 ```bash
@@ -1470,7 +1470,7 @@ free -h && nproc                              # Memory and CPUs
 sudo ss -tulpn                                # What's listening, and on which addresses?
 systemctl list-units --type=service --state=running --no-legend | awk '{print $1}'
 systemctl --failed                            # Anything already broken?
-ls /etc/cron.d/ /var/spool/cron/crontabs/ 2>/dev/null; systemctl list-timers --no-pager
+sudo ls /etc/crontab /etc/cron.*/ /var/spool/cron/crontabs/ /var/spool/cron/ 2>/dev/null; systemctl list-timers --no-pager
 ```
 ```text
 web1: up 412 days                                 <- no reboots for over a year
