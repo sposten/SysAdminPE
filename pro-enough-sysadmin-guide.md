@@ -795,7 +795,7 @@ cat /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io
 ```
 `some avg10=25.00` means that, over the last 10 seconds, at least one task was stalled 25% of the time. Climbing memory pressure is an early warning before the OOM killer shows up.
 
-> **Try It Yourself (10 mins):** In one SSH session run `vmstat 1`. In another, create CPU load with `yes > /dev/null &` (twice), then disk load with `dd if=/dev/zero of=/var/tmp/big bs=1M count=1000 oflag=direct` (use `/var/tmp`, which is disk-backed; `/tmp` is RAM-backed `tmpfs` on Ubuntu 26.04 and Debian 13, where `oflag=direct` fails with `Invalid argument`). Watch `us`, `r` and then `wa`/`bo` respond. Clean up with `kill %1 %2` and `rm /var/tmp/big`.
+> **Try It Yourself (10 mins):** In one SSH session run `vmstat 1`. In another, create CPU load with `yes > /dev/null &` (twice), then disk load with `dd if=/dev/zero of=/var/tmp/big bs=1M count=1000 oflag=direct` (use `/var/tmp`, which is disk-backed; on Debian 13 and some other recent distros `/tmp` is RAM-backed `tmpfs`, where `oflag=direct` fails with `Invalid argument`; `findmnt /tmp` tells you which you have). Watch `us`, `r` and then `wa`/`bo` respond. Clean up with `kill %1 %2` and `rm /var/tmp/big`.
 
 ### 16. Server Networking: Static IPs, DNS Resolvers and Time Sync
 
@@ -1299,7 +1299,7 @@ Somewhere searchable, versioned, and **reachable when your infrastructure is dow
 > [!NOTE]
 > **Write as you work.** The best time to write a runbook is *while* you do the task for the first time, with a scratch file open beside your terminal. Paste each command as you run it. Cleaning that up takes ten minutes; reconstructing it a month later takes an afternoon.
 
-> **Try It Yourself (10 mins):** Write a server page for one of your lab VMs using the fields above. Then write a runbook for "the lab VM's disk is full" and test it by creating a large file on disk with `fallocate -l 2G /var/tmp/fill` (not `/tmp`, which is RAM-backed `tmpfs` on Ubuntu 26.04/Debian 13) and following your own steps — then remove `/var/tmp/fill`.
+> **Try It Yourself (10 mins):** Write a server page for one of your lab VMs using the fields above. Then write a runbook for "the lab VM's disk is full" and test it by creating a large file on disk with `fallocate -l 2G /var/tmp/fill` (not `/tmp`, which may be RAM-backed `tmpfs`; check with `findmnt /tmp`) and following your own steps — then remove `/var/tmp/fill`.
 
 ### 24. Change Management and Maintenance Communication
 
