@@ -1580,7 +1580,9 @@ HTTP/2 200
 **Step 1: The local repository server on `files1`.** `rest-server` (from the restic project) serves repositories over HTTP. Run it in append-only mode, so servers can add backups but never delete them:
 ```bash
 # On files1 (rest-server release binary from the restic project, or its container image)
-sudo mkdir -p /srv/restic && sudo htpasswd -B -c /srv/restic/.htpasswd web1    # httpd-tools package
+sudo mkdir -p /srv/restic
+sudo htpasswd -B -c /srv/restic/.htpasswd web1    # httpd-tools package (-c creates the file)
+sudo htpasswd -B /srv/restic/.htpasswd db1        # No -c here, or it overwrites web1
 rest-server --path /srv/restic --append-only --private-repos --listen :8000
 ```
 Run that from a systemd unit (Section 9), put TLS in front of it or keep it on the private network, and allow port 8000 only from your servers.
@@ -1598,9 +1600,11 @@ Wrap the backup command in a `.service` + `.timer` pair that runs after the nigh
 
 **Step 3: The restore drill.** This is the step that matters. Spin up a throwaway VM, `scratch1`, and restore the database there:
 ```bash
-restic -r rest:http://db1:CHANGE-ME-FAKE@files1.example.com:8000/db1 restore latest --target /tmp/r
+# Copy /etc/restic.env (chmod 600) or export RESTIC_REPOSITORY/RESTIC_PASSWORD_FILE rather than putting passwords on the CLI
+sudo sh -c 'set -a; . /etc/restic.env; restic restore latest --target /tmp/r'
 sudo -u postgres createdb shop_restore
-sudo -u postgres pg_restore -d shop_restore /tmp/r/var/backups/postgres/shop-*.dump
+# Pass one specific dump file — pg_restore rejects multiple files, and shop-*.dump expands to 7 days of dumps
+sudo -u postgres pg_restore -d shop_restore /tmp/r/var/backups/postgres/shop-2026-12-08.dump
 sudo -u postgres psql -d shop_restore -c "select count(*) from orders;"
 ```
 ```text
