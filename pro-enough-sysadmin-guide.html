@@ -357,6 +357,18 @@
     .callout.try { background: #fffbeb; border-color: #d97706; }
     .quote { margin: 1rem 0; padding: 0.4rem 1rem; border-left: 4px solid var(--border); color: var(--muted); }
 
+    /* Math (MathJax SVG) and figures */
+    .math-display { overflow-x: auto; margin: 1rem 0; text-align: center; }
+    .math-display mjx-container[display="true"] { margin: 0.4em 0 !important; }
+    mjx-container svg { overflow: visible; }
+    figure { margin: 1.2rem 0; text-align: center; }
+    img { max-width: 100%; height: auto; }
+    figcaption, .figcap { color: var(--muted); font-size: 0.88rem; margin-top: 0.4rem; }
+    @media print {
+      .math-display { overflow: visible; page-break-inside: avoid; }
+      img { max-height: 7.5in; page-break-inside: avoid; }
+    }
+
 </style>
 </head>
 <body>
@@ -436,33 +448,7 @@
 <li><a href="#windows-and-powershell">Windows and PowerShell</a></li>
 </ul>
 </li>
-<li><a href="#appendix-b-the-pro-enough-glossary">Appendix B: The "Pro Enough" Glossary</a><ul>
-<li><a href="#a">A</a></li>
-<li><a href="#b">B</a></li>
-<li><a href="#c">C</a></li>
-<li><a href="#d">D</a></li>
-<li><a href="#e">E</a></li>
-<li><a href="#f">F</a></li>
-<li><a href="#g">G</a></li>
-<li><a href="#h">H</a></li>
-<li><a href="#i">I</a></li>
-<li><a href="#j">J</a></li>
-<li><a href="#k">K</a></li>
-<li><a href="#l">L</a></li>
-<li><a href="#m">M</a></li>
-<li><a href="#n">N</a></li>
-<li><a href="#o">O</a></li>
-<li><a href="#p">P</a></li>
-<li><a href="#q">Q</a></li>
-<li><a href="#r">R</a></li>
-<li><a href="#s">S</a></li>
-<li><a href="#t">T</a></li>
-<li><a href="#u">U</a></li>
-<li><a href="#v">V</a></li>
-<li><a href="#w">W</a></li>
-<li><a href="#x">X</a></li>
-<li><a href="#z">Z</a></li>
-</ul>
+<li><a href="#appendix-b-the-pro-enough-glossary">Appendix B: The "Pro Enough" Glossary</a>
 </li>
 <li><a href="#appendix-c-where-to-learn-more">Appendix C: Where to Learn More</a><ul>
 <li><a href="#books">Books</a></li>
@@ -1049,7 +1035,7 @@ sudo systemctl enable --now smartmontools   # Background monitoring ("smartd" on
 </code></pre>
 <p>Rising reallocated or pending sector counts mean <em>order a replacement now</em>. (Virtual disks don't expose SMART.)</p>
 <h4 id="quotas-stop-one-user-filling-the-disk">Quotas: Stop One User Filling the Disk</h4>
-<p>On shared servers, <strong>quotas</strong> cap how much space each user or group can use. On XFS, enable them with the <code>uquota</code> mount option in <code>fstab</code>, remount, and set limits:</p>
+<p>On shared servers, <strong>quotas</strong> cap how much space each user or group can use. On XFS, add the <code>uquota</code> mount option in <code>fstab</code>, run <code>sudo systemctl daemon-reload</code>, then <strong>unmount and mount it fresh</strong> (<code>sudo umount /srv/data &amp;&amp; sudo mount /srv/data</code> — XFS cannot turn quotas on with a live <code>mount -o remount</code>; for <code>/</code>, pass <code>rootflags=uquota</code> at boot and reboot), and set limits:</p>
 <pre><code class="language-bash">sudo xfs_quota -x -c 'limit bsoft=9g bhard=10g alex' /srv/data
 sudo xfs_quota -x -c 'report -h' /srv/data
 </code></pre>
@@ -1066,8 +1052,9 @@ sudo xfs_quota -x -c 'report -h' /srv/data
 <p>A <strong>snapshot</strong> (LVM, Btrfs, ZFS, or a cloud disk snapshot) is a frozen view of a volume at a moment in time. It's fast and great before risky changes. But many snapshots live on the same system or account as the original, so they die with it. A <strong>backup</strong> is an independent copy somewhere else, restorable even if the original machine and its disks are gone. Use snapshots for <em>"undo the last hour"</em> and backups for <em>"the server is gone."</em></p>
 <h4 id="what-to-back-up">What to Back Up</h4>
 <p>Not the whole operating system. A server you can rebuild with Ansible (Part 3) needs only its <strong>data</strong> and the few things automation doesn't recreate: application data, database <strong>dumps</strong>, uploaded files, <code>/etc</code> (handy as a reference), and secrets stored safely elsewhere. Don't copy a running database's raw files; dump it first:</p>
-<pre><code class="language-bash">sudo -u postgres pg_dump -Fc shop | sudo tee /var/backups/shop-$(date +%F).dump &gt; /dev/null   # PostgreSQL
-sudo mysqldump --single-transaction --all-databases | sudo tee /var/backups/mysql.sql &gt; /dev/null  # MySQL/MariaDB
+<pre><code class="language-bash">sudo install -d -m 700 -o postgres -g postgres /var/backups/postgres
+sudo -u postgres sh -c 'umask 077 &amp;&amp; pg_dump -Fc -f "/var/backups/postgres/shop-$(date +%F).dump" shop'   # PostgreSQL
+sudo sh -c 'umask 077 &amp;&amp; mysqldump --single-transaction --all-databases &gt; /var/backups/mysql.sql'          # MySQL/MariaDB
 </code></pre>
 <h4 id="restic-the-friendly-modern-backup-tool">restic: The Friendly Modern Backup Tool</h4>
 <p><strong>restic</strong> (and its cousin <strong>BorgBackup</strong>) does <strong>encrypted, deduplicated, incremental</strong> backups: after the first run, each backup only stores what changed, and every backup still looks like a full snapshot when you restore. restic can write to a local disk, an SFTP server or S3-compatible object storage.</p>
@@ -1137,7 +1124,7 @@ curl -s localhost:9100/metrics | grep ^node_load1  # A metric, straight from the
         labels: { severity: page }
         annotations: { summary: "{{ $labels.instance }} has been unreachable for 5 minutes" }
       - alert: DiskFillingUp
-        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes) &lt; 0.10
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"} / node_filesystem_size_bytes) &lt; 0.10 and node_filesystem_readonly == 0
         for: 15m
         labels: { severity: ticket }
         annotations: { summary: "{{ $labels.instance }} {{ $labels.mountpoint }} is over 90% full" }
@@ -1219,7 +1206,7 @@ top                    # Or htop: the overview, sorted by CPU (press M for memor
 </code></pre>
 <p><code>some avg10=25.00</code> means that, over the last 10 seconds, at least one task was stalled 25% of the time. Climbing memory pressure is an early warning before the OOM killer shows up.</p>
 <div class="callout try">
-<p><strong>Try It Yourself (10 mins):</strong> In one SSH session run <code>vmstat 1</code>. In another, create CPU load with <code>yes &gt; /dev/null &amp;</code> (twice), then disk load with <code>dd if=/dev/zero of=/tmp/big bs=1M count=2000 oflag=direct</code>. Watch <code>us</code>, <code>r</code> and then <code>wa</code>/<code>bo</code> respond. Clean up with <code>kill %1 %2</code> and <code>rm /tmp/big</code>.</p>
+<p><strong>Try It Yourself (10 mins):</strong> In one SSH session run <code>vmstat 1</code>. In another, create CPU load with <code>yes &gt; /dev/null &amp;</code> (twice), then disk load with <code>dd if=/dev/zero of=/var/tmp/big bs=1M count=1000 oflag=direct</code> (use <code>/var/tmp</code>, which is disk-backed; on Debian 13 and some other recent distros <code>/tmp</code> is RAM-backed <code>tmpfs</code>, where <code>oflag=direct</code> fails with <code>Invalid argument</code>; <code>findmnt /tmp</code> tells you which you have). Watch <code>us</code>, <code>r</code> and then <code>wa</code>/<code>bo</code> respond. Clean up with <code>kill %1 %2</code> and <code>rm /var/tmp/big</code>.</p>
 </div>
 <h3 id="16-server-networking-static-ips-dns-resolvers-and-time-sync">16. Server Networking: Static IPs, DNS Resolvers and Time Sync</h3>
 <p>The Linux guide's Section 7 explains IP addresses, DNS and DHCP. On servers, the admin's job is narrower: give each server a stable address, make sure it resolves names correctly, and make sure its clock is right. <em>(The Pro Enough Guide to IP Networking covers subnets, routing and DNS in depth.)</em></p>
@@ -1346,8 +1333,8 @@ systemctl list-unit-files --state=enabled --type=service
 ls -Z /var/www/html               # File labels (httpd_sys_content_t for web content)
 ps -eZ | grep nginx               # Process labels
 sudo ausearch -m AVC -ts recent   # Recent SELinux denials
-sudo restorecon -Rv /srv/web      # Reset files to their correct default labels
 sudo semanage fcontext -a -t httpd_sys_content_t "/srv/web(/.*)?"   # Teach SELinux a new web root
+sudo restorecon -Rv /srv/web      # Apply the new (or default) labels to files on disk
 sudo setsebool -P httpd_can_network_connect on   # Let web servers make outbound connections (reverse proxy)
 </code></pre>
 <p>Ninety percent of SELinux problems are files with the wrong label (often because they were <code>mv</code>-ed from a home directory instead of copied) or a non-default port or path. <code>restorecon</code>, <code>semanage</code> and booleans fix them.</p>
@@ -1416,27 +1403,31 @@ sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 <p>Rule 1 says automate the second time. This section is about writing small automation that doesn't bite you: scripts that run on a schedule, fail loudly, and are safe to run again.</p>
 <h4 id="cron-or-systemd-timers">cron or systemd Timers?</h4>
 <p>The Linux guide (Section 23) covers <code>cron</code> syntax. As the admin, choose deliberately:</p>
-<p>Cron is one line; a timer is two small files (Section 9) but gives you journal logging, catch-up of missed runs, no overlapping runs and one place to see every schedule. Use timers for anything important; cron is fine for quick personal jobs. Wherever cron jobs exist, find them all during an audit: <code>ls /etc/cron.*/ /var/spool/cron/crontabs/ 2&gt;/dev/null</code> (<code>/var/spool/cron/</code> on Red Hat).</p>
+<p>Cron is one line; a timer is two small files (Section 9) but gives you journal logging, catch-up of missed runs, no overlapping runs and one place to see every schedule. Use timers for anything important; cron is fine for quick personal jobs. Wherever cron jobs exist, find them all during an audit (use <code>sudo</code>, since user crontab spool directories aren't readable by normal users): <code>sudo ls /etc/crontab /etc/cron.*/ /var/spool/cron/crontabs/ 2&gt;/dev/null</code> (<code>/var/spool/cron/</code> on Red Hat).</p>
 <h4 id="the-shape-of-a-good-admin-script">The Shape of a Good Admin Script</h4>
 <pre><code class="language-bash">#!/usr/bin/env bash
 # /usr/local/sbin/db-dump.sh: nightly PostgreSQL dump, keep 7 days
 set -euo pipefail
+umask 077
 
 DEST=/var/backups/postgres
-mkdir -p "$DEST"
+install -d -m 700 -o postgres -g postgres "$DEST"
 exec 9&gt;/run/db-dump.lock
 flock -n 9 || { echo "Another dump is running, exiting"; exit 1; }
 
 STAMP=$(date +%F)
-sudo -u postgres pg_dump -Fc shop &gt; "$DEST/shop-$STAMP.dump.tmp"
-mv "$DEST/shop-$STAMP.dump.tmp" "$DEST/shop-$STAMP.dump"   # Only a complete dump gets the real name
+TMP="$DEST/shop-$STAMP.dump.tmp"
+trap 'rm -f "$TMP"' EXIT
+sudo -u postgres pg_dump -Fc -f "$TMP" shop
+mv "$TMP" "$DEST/shop-$STAMP.dump"   # Only a complete dump gets the real name
 find "$DEST" -name 'shop-*.dump' -mtime +7 -delete
 echo "Dump OK: $DEST/shop-$STAMP.dump ($(du -h "$DEST/shop-$STAMP.dump" | cut -f1))"
 </code></pre>
 <p>The habits in there:
 - <strong><code>set -euo pipefail</code></strong> stops at the first error instead of plowing on.
+- <strong><code>umask 077</code> and <code>install -d -m 700</code></strong> keep database dumps private instead of world-readable under <code>/var/backups</code>.
 - <strong>A lock</strong> (<code>flock</code>) prevents two copies running at once.
-- <strong>Write to a temp name, then rename</strong>, so a half-written file is never mistaken for a good one.
+- <strong>Write to a temp name, clean up on exit (<code>trap</code>), then rename</strong>, so a half-written file is never mistaken for a good one or left behind to fill the disk.
 - <strong>Idempotent:</strong> running it twice in a day just overwrites today's dump. Nothing breaks, nothing doubles.
 - <strong>Prints what it did</strong>, which lands in the journal when run from a timer.</p>
 <p><em>(Scripting gets a whole book in the series: the Pro Enough Guide to Bash Scripting goes much deeper.)</em></p>
@@ -1636,7 +1627,7 @@ ansible-playbook site.yml --ask-vault-pass
 <p><strong>Write as you work.</strong> The best time to write a runbook is <em>while</em> you do the task for the first time, with a scratch file open beside your terminal. Paste each command as you run it. Cleaning that up takes ten minutes; reconstructing it a month later takes an afternoon.</p>
 </div>
 <div class="callout try">
-<p><strong>Try It Yourself (10 mins):</strong> Write a server page for one of your lab VMs using the five fields above. Then write a runbook for "the lab VM's disk is full" and test it by filling the disk with <code>fallocate -l 2G /tmp/fill</code> and following your own steps.</p>
+<p><strong>Try It Yourself (10 mins):</strong> Write a server page for one of your lab VMs using the fields above. Then write a runbook for "the lab VM's disk is full" and test it by creating a large file on disk with <code>fallocate -l 2G /var/tmp/fill</code> (not <code>/tmp</code>, which may be RAM-backed <code>tmpfs</code>; check with <code>findmnt /tmp</code>) and following your own steps — then remove <code>/var/tmp/fill</code>.</p>
 </div>
 <h3 id="24-change-management-and-maintenance-communication">24. Change Management and Maintenance Communication</h3>
 <p>Most outages aren't caused by hardware or attackers. They're caused by <strong>changes</strong>: a config edit, an update, a "quick fix." Change management sounds bureaucratic, but at its core it's three questions and a message.</p>
@@ -1761,7 +1752,7 @@ ansible all -a "systemctl list-units --type=service --state=running --no-legend"
 </ol>
 <p>Prometheus can do the projection for you. This alert fires when a filesystem is predicted to be full within four days, based on the last six hours of growth:</p>
 <pre><code class="language-yaml">      - alert: DiskWillFillIn4Days
-        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 4 * 86400) &lt; 0
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[6h], 4 * 86400) &lt; 0 and node_filesystem_readonly == 0
         for: 1h
         labels: { severity: ticket }
 </code></pre>
@@ -1815,7 +1806,7 @@ free -h &amp;&amp; nproc                              # Memory and CPUs
 sudo ss -tulpn                                # What's listening, and on which addresses?
 systemctl list-units --type=service --state=running --no-legend | awk '{print $1}'
 systemctl --failed                            # Anything already broken?
-ls /etc/cron.d/ /var/spool/cron/crontabs/ 2&gt;/dev/null; systemctl list-timers --no-pager
+sudo ls /etc/crontab /etc/cron.*/ /var/spool/cron/crontabs/ /var/spool/cron/ 2&gt;/dev/null; systemctl list-timers --no-pager
 </code></pre>
 <pre><code class="language-text">web1: up 412 days                                 &lt;- no reboots for over a year
 db1:  /dev/vda1  40G  34G  4.1G  90% /            &lt;- disk is filling
@@ -1851,10 +1842,13 @@ sudo:x:27:pat,intern2023,alex
 </code></pre>
 <p><strong>Step 3: Act, in the right order.</strong> Ask your manager which people and contractors are still active. Then:</p>
 <pre><code class="language-bash">sudo usermod -L -e 1 pat &amp;&amp; sudo usermod -L -e 1 intern2023 &amp;&amp; sudo usermod -L -e 1 contractor-jo
+sudo pkill -KILL -u pat; sudo pkill -KILL -u intern2023; sudo pkill -KILL -u contractor-jo
 sudo gpasswd -d intern2023 sudo
-sudo cp /root/.ssh/authorized_keys /root/authorized_keys.removed.$(date +%F)
-sudo truncate -s 0 /root/.ssh/authorized_keys       # Nobody should log in as root directly
 sudo sed -i '/pat@macbook/d' /home/deploy/.ssh/authorized_keys
+# Check whether the unknown root key is still in use before removing it (see the caution below):
+sudo grep -r "Accepted publickey for root" /var/log/auth.log* 2&gt;/dev/null | tail -5
+# Once Section 31 replaces the old backup job, back up and clear /root/.ssh/authorized_keys:
+# sudo cp /root/.ssh/authorized_keys /root/authorized_keys.removed.$(date +%F) &amp;&amp; sudo truncate -s 0 /root/.ssh/authorized_keys
 </code></pre>
 <p><strong>Step 4: Close the front door.</strong> Deploy the SSH hardening drop-in from Section 17 on each server (keep a second session open), turn on a default-deny firewall that allows only SSH and HTTPS on <code>web1</code> and only SSH plus the specific internal ports on the others, then change the password from the drawer and store it in the company password manager. Shred the sticky note.</p>
 <p><strong>Step 5: Check the shared credentials.</strong> Pat knew the database password, the DNS provider login and the cloud console. List every shared secret in the risk list and rotate them over the next weeks, starting with anything reachable from the internet. Turn on MFA for the cloud console and DNS provider today.</p>
@@ -1874,7 +1868,9 @@ linux-image-...
 Important Security notice(s): 7
 </code></pre>
 <p><strong>Step 2: Snapshot, announce, patch the least important server first.</strong> Take provider snapshots of all three disks. Send the maintenance notice (Section 24) for Tuesday 06:00. On Monday evening, patch <code>files1</code> (least customer-facing):</p>
-<pre><code class="language-bash">sudo dnf upgrade -y &amp;&amp; sudo dnf needs-restarting -r || sudo systemctl reboot
+<pre><code class="language-bash">sudo dnf upgrade -y &amp;&amp; {
+  sudo dnf needs-restarting -r || { [ $? -eq 1 ] &amp;&amp; sudo systemctl reboot; }
+}
 </code></pre>
 <p>Tuesday morning it's healthy, so in the window you patch <code>db1</code>, then <code>web1</code>:</p>
 <pre><code class="language-bash">sudo apt update &amp;&amp; sudo apt full-upgrade -y
@@ -1898,7 +1894,9 @@ HTTP/2 200
 - <strong>Copy 3, off-site:</strong> restic also backs up to S3-compatible object storage with object lock in another region.</p>
 <p><strong>Step 1: The local repository server on <code>files1</code>.</strong> <code>rest-server</code> (from the restic project) serves repositories over HTTP. Run it in append-only mode, so servers can add backups but never delete them:</p>
 <pre><code class="language-bash"># On files1 (rest-server release binary from the restic project, or its container image)
-sudo mkdir -p /srv/restic &amp;&amp; sudo htpasswd -B -c /srv/restic/.htpasswd web1    # httpd-tools package
+sudo mkdir -p /srv/restic
+sudo htpasswd -B -c /srv/restic/.htpasswd web1    # httpd-tools package (-c creates the file)
+sudo htpasswd -B /srv/restic/.htpasswd db1        # No -c here, or it overwrites web1
 rest-server --path /srv/restic --append-only --private-repos --listen :8000
 </code></pre>
 <p>Run that from a systemd unit (Section 9), put TLS in front of it or keep it on the private network, and allow port 8000 only from your servers.</p>
@@ -1912,9 +1910,11 @@ sudo sh -c 'set -a; . /etc/restic.env; restic init; restic backup /etc /var/back
 </code></pre>
 <p>Wrap the backup command in a <code>.service</code> + <code>.timer</code> pair that runs after the nightly dump, with a heartbeat ping at the end (Section 20). Repeat on <code>web1</code> for <code>/etc</code> and <code>/var/www</code>. Because the servers can't prune, retention (<code>restic forget --prune</code>) runs <strong>on <code>files1</code></strong> against the repositories directly.</p>
 <p><strong>Step 3: The restore drill.</strong> This is the step that matters. Spin up a throwaway VM, <code>scratch1</code>, and restore the database there:</p>
-<pre><code class="language-bash">restic -r rest:http://db1:CHANGE-ME-FAKE@files1.example.com:8000/db1 restore latest --target /tmp/r
+<pre><code class="language-bash"># Copy /etc/restic.env (chmod 600) or export RESTIC_REPOSITORY/RESTIC_PASSWORD_FILE rather than putting passwords on the CLI
+sudo sh -c 'set -a; . /etc/restic.env; restic restore latest --target /tmp/r'
 sudo -u postgres createdb shop_restore
-sudo -u postgres pg_restore -d shop_restore /tmp/r/var/backups/postgres/shop-*.dump
+# Pass one specific dump file — pg_restore rejects multiple files, and shop-*.dump expands to 7 days of dumps
+sudo -u postgres pg_restore -d shop_restore /tmp/r/var/backups/postgres/shop-2026-12-08.dump
 sudo -u postgres psql -d shop_restore -c "select count(*) from orders;"
 </code></pre>
 <pre><code class="language-text"> count
@@ -2004,6 +2004,12 @@ receivers:
   ansible.builtin.package:
     name: "{{ 'prometheus-node-exporter' if ansible_os_family == 'Debian' else 'node_exporter' }}"
     state: present
+
+- name: Ensure journald drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    mode: "0755"
 
 - name: Persistent, capped journal
   ansible.builtin.copy:
