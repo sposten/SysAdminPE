@@ -1543,7 +1543,9 @@ Important Security notice(s): 7
 
 **Step 2: Snapshot, announce, patch the least important server first.** Take provider snapshots of all three disks. Send the maintenance notice (Section 24) for Tuesday 06:00. On Monday evening, patch `files1` (least customer-facing):
 ```bash
-sudo dnf upgrade -y && sudo dnf needs-restarting -r || sudo systemctl reboot
+sudo dnf upgrade -y && {
+  sudo dnf needs-restarting -r || { [ $? -eq 1 ] && sudo systemctl reboot; }
+}
 ```
 Tuesday morning it's healthy, so in the window you patch `db1`, then `web1`:
 ```bash
