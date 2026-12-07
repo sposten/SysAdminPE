@@ -610,7 +610,7 @@ sudo systemctl enable --now smartmontools   # Background monitoring ("smartd" on
 Rising reallocated or pending sector counts mean *order a replacement now*. (Virtual disks don't expose SMART.)
 
 #### Quotas: Stop One User Filling the Disk
-On shared servers, **quotas** cap how much space each user or group can use. On XFS, enable them with the `uquota` mount option in `fstab`, remount, and set limits:
+On shared servers, **quotas** cap how much space each user or group can use. On XFS, add the `uquota` mount option in `fstab`, run `sudo systemctl daemon-reload`, then **unmount and mount it fresh** (`sudo umount /srv/data && sudo mount /srv/data` — XFS cannot turn quotas on with a live `mount -o remount`; for `/`, pass `rootflags=uquota` at boot and reboot), and set limits:
 ```bash
 sudo xfs_quota -x -c 'limit bsoft=9g bhard=10g alex' /srv/data
 sudo xfs_quota -x -c 'report -h' /srv/data
